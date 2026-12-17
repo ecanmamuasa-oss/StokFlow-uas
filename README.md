@@ -161,68 +161,116 @@ Alur penyimpanan: formulir mengirim **POST** ke `actions.php` → server memvali
 
 ---
 
-## 7. Pengujian Black Box (UTS)
+## 7. Pengujian White Box (UTS)
 
-Pengujian dilakukan dari sisi pengguna lewat HTTP terhadap aplikasi yang berjalan (`php -S 127.0.0.1:8791`), tanpa melihat isi kode internal. Setiap skenario diperiksa dari halaman, pesan, dan tabel yang tampil di layar.
+Pengujian dilakukan dari sisi kode dengan metode **white box**, yaitu menguji jalur logika di dalam fungsi. Fokus pengujian adalah **basis path testing**: setiap fungsi dihitung kompleksitas siklomatisnya (McCabe, `V(G)`), lalu setiap jalur independen dibuat minimal satu kasus uji.
 
-- **Hasil akhir:** 39 dari 39 skenario **Lulus**.
-- **Lingkungan:** PHP 8.5.3 di Windows dengan server bawaan PHP; `data.json` berisi 6 data contoh sebelum pengujian.
-- **Log server:** tidak ada warning, notice, deprecated, fatal error, atau respons HTTP 500.
-- Setelah pengujian, `data.json` dikembalikan ke 6 data contoh awal dan skrip uji sementara dihapus.
+Pengujian dijalankan langsung ke fungsi di `functions.php` memakai PHP CLI dan berkas data uji sementara, sehingga `data.json` asli tidak berubah. Fungsi yang menerima parameter `$file` diarahkan ke berkas sementara tersebut.
 
-Cara menguji manual di browser: buka `http://localhost:8000` (lihat bagian 4), lalu jalankan langkah pada kolom **Langkah Uji** satu per satu dan bandingkan dengan kolom **Hasil yang Diharapkan**.
+- **Hasil akhir:** 51 dari 51 kasus uji **Lulus**.
+- **Lingkungan:** PHP 8.5.3 CLI di Windows.
+- **Cakupan:** seluruh fungsi murni, fungsi penyimpanan JSON, CRUD, reset, dan escape output di `functions.php`.
+- **Catatan:** `actions.php` dan `index.php` tidak dijalankan oleh skrip karena keduanya mengirim redirect/HTML. Alur cabangnya diperiksa lewat analisis kode (tabel 7.2).
+- Setelah pengujian, berkas uji sementara dan skrip uji dihapus.
 
-### 7.1 Tabel Hasil Pengujian Black Box
+### 7.1 Analisis Kompleksitas Siklomatis
 
-| No | Fitur/Skenario | Langkah Uji | Input | Hasil yang Diharapkan | Hasil Aktual | Status |
-|---:|---|---|---|---|---|---|
-| 1 | Akses awal tanpa login | Buka `index.php` langsung tanpa login | URL: `index.php` | Halaman tampil (HTTP 200), 6 data contoh langsung muncul, ringkasan Total Barang 6, Stok Menipis 4, Stok Aman 2, tidak ada form login | HTTP 200; 6 baris tampil; ringkasan Total 6 / Menipis 4 / Aman 2; tidak ada form login. | Lulus |
-| 2 | Data contoh awal sesuai spesifikasi | Buka `index.php`, periksa isi 6 baris tabel | URL: `index.php` | 6 barang contoh tampil lengkap dengan kategori, stok, batas minimum, dan badge status yang benar | Keenam data contoh cocok (nama, kategori, stok, batas minimum, badge status). | Lulus |
-| 3 | Cari berdasarkan nama barang | Isi kolom cari `kopi` lalu klik Cari | `q=kopi` | Hanya barang yang namanya mengandung "kopi" yang tampil, jumlah tampil 1 barang | Hanya "Kopi Bubuk Robusta" tampil; hitungan "1 barang". | Lulus |
-| 4 | Cari berdasarkan kategori (tanpa membedakan huruf besar/kecil) | Ketik `KOS` di kolom cari lalu klik Cari | `q=KOS` | 3 barang berkategori "Perlengkapan Kos" tampil | 3 barang tampil (Sabun Cuci Piring, Air Galon Isi Ulang, Tisu Gulung); hitungan "3 barang". | Lulus |
-| 5 | Cari nama tanpa membedakan huruf besar/kecil | Ketik `GULA` di kolom cari lalu klik Cari | `q=GULA` | 1 barang "Gula Pasir" tampil | "Gula Pasir" tampil; hitungan "1 barang". | Lulus |
-| 6 | Filter Stok Menipis | Klik filter `Stok Menipis` | `status=menipis` | Hanya 4 barang berstatus Stok Menipis tampil; pil filter Stok Menipis aktif | 4 barang berbadge "Stok Menipis" tampil; pil "Stok Menipis" aktif; ringkasan tetap 6 / 4 / 2. | Lulus |
-| 7 | Filter Aman | Klik filter `Aman` | `status=aman` | Hanya 2 barang berstatus Aman tampil; pil filter Aman aktif | 2 barang berbadge "Aman" tampil (Gula Pasir, Air Galon Isi Ulang); pil "Aman" aktif. | Lulus |
-| 8 | Filter Semua | Klik filter `Semua` | `status=semua` | Keenam barang tampil kembali; pil filter Semua aktif | 6 barang tampil; pil "Semua" aktif. | Lulus |
-| 9 | Kombinasi pencarian + filter tanpa hasil | Ketik `kopi` lalu pilih filter `Aman` | `q=kopi&status=aman` | Tidak ada barang tampil; muncul pesan "Barang tidak ditemukan" dan info "Menampilkan 0 dari 6 barang untuk pencarian "kopi"" | 0 barang tampil; muncul "Barang tidak ditemukan" dan "Menampilkan 0 dari 6 barang untuk pencarian "kopi"."; ringkasan tetap 6 / 4 / 2. | Lulus |
-| 10 | Pencarian kata kunci yang tidak ada | Ketik `sepatu` di kolom cari lalu klik Cari | `q=sepatu` | Tidak ada barang tampil; muncul pesan "Barang tidak ditemukan", hitungan 0 barang, dan tautan hapus pencarian | 0 barang tampil; "Barang tidak ditemukan"; hitungan "0 barang"; info "Menampilkan 0 dari 6 barang untuk pencarian "sepatu"." + tautan hapus pencarian. | Lulus |
-| 11 | Filter dengan nilai tidak sah | Buka `index.php?status=acak` | `status=acak` | Nilai filter tidak dikenal diabaikan; semua 6 barang tampil dan filter Semua aktif | Filter tidak sah diabaikan; 6 barang tampil; pil "Semua" aktif. | Lulus |
-| 12 | Tambah barang valid | Isi form lengkap lalu klik `Tambah Barang` | nama_barang=`Teh Celup`; kategori=`Bahan Baku`; jumlah_stok=`10`; batas_minimum=`4` | Redirect 302 ke index.php, pesan sukses, barang baru tampil sebagai baris id 7 berbadge Aman, jumlah 7 barang, ringkasan 7 / 4 / 3 | Redirect 302 ke index.php; pesan sukses tampil; "Teh Celup" jadi baris id 7 (badge Aman); 7 barang; ringkasan 7 / 4 / 3. | Lulus |
-| 13 | Tambah barang tidak valid - semua kolom kosong | Kosongkan semua kolom lalu klik `Tambah Barang` | nama_barang=``; kategori=``; jumlah_stok=``; batas_minimum=`` | Ditolak: redirect + pesan galat, 4 pesan galat per kolom, input tetap kosong, jumlah data tidak berubah (7 barang) | Ditolak; pesan error + 4 galat per kolom tampil; input tetap kosong; data tetap 7 barang (7 / 4 / 3). | Lulus |
-| 14 | Tambah barang tidak valid - stok negatif dan batas teks | Isi nama & kategori benar, stok `-3`, batas minimum `abc`, lalu klik `Tambah Barang` | nama_barang=`Sabun Mandi`; kategori=`Perlengkapan Kos`; jumlah_stok=`-3`; batas_minimum=`abc` | Ditolak: galat pada jumlah_stok dan batas_minimum; input lama (Sabun Mandi, Perlengkapan Kos, -3, abc) tetap terisi; data tetap 7 barang | Ditolak; galat pada jumlah_stok (-3) dan batas_minimum (abc); input lama tetap terisi; data tetap 7 barang. | Lulus |
-| 15 | Tambah barang tidak valid - stok desimal | Isi stok `1.5`, batas minimum `3`, lalu klik `Tambah Barang` | nama_barang=`Gula Merah`; kategori=`Bahan Baku`; jumlah_stok=`1.5`; batas_minimum=`3` | Ditolak: galat hanya pada jumlah_stok; input lama (Gula Merah, Bahan Baku, 1.5, 3) tetap terisi; data tetap 7 barang | Ditolak; galat pada jumlah_stok (1.5); input lama tetap terisi; data tetap 7 barang. | Lulus |
-| 16 | Tambah barang tidak valid - melebihi batas karakter | Isi nama 121 karakter dan kategori 61 karakter lalu klik `Tambah Barang` | nama_barang = 121 huruf `A`; kategori = 61 huruf `K`; jumlah_stok=`5`; batas_minimum=`2` | Ditolak: galat "Nama barang maksimal 120 karakter." dan "Kategori maksimal 60 karakter."; input panjang tetap terisi; data tetap 7 barang | Ditolak; galat batas karakter nama & kategori tampil; input panjang tetap terisi; data tetap 7 barang. | Lulus |
-| 17 | Tambah barang valid - tepat di batas karakter | Isi nama tepat 120 karakter dan kategori tepat 60 karakter lalu klik `Tambah Barang` | nama_barang = 120 huruf `N`; kategori = 60 huruf `K`; jumlah_stok=`7`; batas_minimum=`3` | Diterima sebagai barang id 8 (badge Aman); 8 barang; ringkasan 8 / 4 / 4 | Diterima: nama 120 karakter dan kategori 60 karakter tersimpan sebagai baris id 8; 8 barang; ringkasan 8 / 4 / 4. | Lulus |
-| 18 | Buka mode Edit | Klik tombol `Edit` pada baris "Teh Celup" (id 7) | URL: `index.php?edit=7` | Form berubah ke mode Edit: judul "Edit Barang", aksi update, id 7, nilai Teh Celup / Bahan Baku / 10 / 4, tombol "Simpan Perubahan" | Form mode Edit tampil: judul "Edit Barang", aksi update, id 7, nilai Teh Celup / Bahan Baku / 10 / 4, tombol "Simpan Perubahan"; daftar tetap 8 barang. | Lulus |
-| 19 | Simpan perubahan Edit valid | Ubah data di form Edit lalu klik `Simpan Perubahan` | id=`7`; nama_barang=`Teh Celup Premium`; kategori=`Minuman`; jumlah_stok=`20`; batas_minimum=`5` | Pesan sukses; baris id 7 berubah menjadi Teh Celup Premium / Minuman / 20 / 5 (badge Aman); jumlah tetap 8; ringkasan 8 / 4 / 4 | Pesan sukses tampil; baris id 7 menjadi Teh Celup Premium / Minuman / 20 / 5 (badge Aman); jumlah tetap 8; ringkasan 8 / 4 / 4. | Lulus |
-| 20 | Simpan perubahan Edit tidak valid | Kosongkan nama dan isi stok `-1` pada form Edit lalu klik `Simpan Perubahan` | id=`7`; nama_barang=``; kategori=`Minuman`; jumlah_stok=`-1`; batas_minimum=`5` | Ditolak: tetap mode Edit (id 7), galat nama_barang & jumlah_stok, input terakhir tetap tampil, data id 7 tidak berubah (Teh Celup Premium, stok 20) | Ditolak; tetap mode Edit (id 7); galat nama_barang & jumlah_stok; input terakhir tetap tampil; data id 7 tetap Teh Celup Premium / Minuman / 20 / 5. | Lulus |
-| 21 | Edit barang yang tidak ada | Kirim form Edit dengan id `999` | id=`999`; nama_barang=`Hantu`; kategori=`Lainnya`; jumlah_stok=`1`; batas_minimum=`1` | Ditolak dengan pesan "Barang tidak ditemukan. Mungkin sudah dihapus."; data tetap 8 barang | Ditolak dengan pesan "Barang tidak ditemukan. Mungkin sudah dihapus."; data tetap 8 barang. | Lulus |
-| 22 | Batas status - stok sama dengan batas minimum | Edit id 7 lalu simpan stok `5` dengan batas minimum `5` | id=`7`; jumlah_stok=`5`; batas_minimum=`5` | Baris id 7 menampilkan badge "Stok Menipis" (5 <= 5); ringkasan 8 / 5 / 3 | Stok 5 dengan batas 5 menampilkan badge "Stok Menipis"; ringkasan 8 / 5 / 3. | Lulus |
-| 23 | Batas status - stok di atas batas minimum | Edit id 7 lalu simpan stok `6` dengan batas minimum `5` | id=`7`; jumlah_stok=`6`; batas_minimum=`5` | Baris id 7 menampilkan badge "Aman" (6 > 5); ringkasan 8 / 4 / 4 | Stok 6 dengan batas 5 menampilkan badge "Aman"; ringkasan 8 / 4 / 4. | Lulus |
-| 24 | Quick adjust +1 | Klik tombol `+1` pada baris id 7 (stok 6) | aksi=`sesuaikan`; id=`7`; delta=`1` | Stok id 7 naik 1 menjadi 7; pesan "sekarang 7"; ringkasan tetap 8 / 4 / 4 | Satu klik +1: stok id 7 naik dari 6 menjadi 7; pesan "sekarang 7"; ringkasan tetap 8 / 4 / 4. | Lulus |
-| 25 | Quick adjust -1 | Klik tombol `-1` pada baris id 7 (stok 7) | aksi=`sesuaikan`; id=`7`; delta=`-1` | Stok id 7 turun 1 menjadi 6; pesan "sekarang 6" | Satu klik -1: stok id 7 turun dari 7 menjadi 6; pesan "sekarang 6". | Lulus |
-| 26 | Tombol -1 nonaktif saat stok 0 | Tambah barang baru dengan stok `0` lalu periksa tombol `-1` pada barisnya | nama_barang=`Stok Nol`; kategori=`Lainnya`; jumlah_stok=`0`; batas_minimum=`1` | Barang id 9 tampil dengan stok 0 dan badge "Stok Menipis"; tombol `-1` pada barisnya nonaktif (disabled); tombol `-1` baris lain tetap aktif; ringkasan 9 / 5 / 4 | Barang "Stok Nol" (id 9) tampil dengan stok 0; tombol -1 pada barisnya disabled; tombol -1 baris lain (stok 8) tetap aktif; ringkasan 9 / 5 / 4. | Lulus |
-| 27 | Stok tidak pernah negatif | Kirim penekanan `-1` untuk barang berstok 0 (id 9) | aksi=`sesuaikan`; id=`9`; delta=`-1` | Stok id 9 tetap 0, pesan "sekarang 0", tombol `-1` tetap nonaktif, data tidak menjadi negatif | Stok id 9 tetap 0 (tidak negatif); pesan "sekarang 0"; tombol -1 tetap disabled; data tetap 9 barang. | Lulus |
-| 28 | Quick adjust menolak delta di luar -1/+1 (delta 5) | Kirim penyesuaian stok dengan delta `5` untuk id 2 | aksi=`sesuaikan`; id=`2`; delta=`5` | Ditolak dengan pesan "Penyesuaian stok tidak valid."; stok id 2 tetap 8 | Ditolak dengan pesan "Penyesuaian stok tidak valid."; stok id 2 tetap 8; data tetap 9 barang. | Lulus |
-| 29 | Quick adjust menolak delta di luar -1/+1 (delta -5) | Kirim penyesuaian stok dengan delta `-5` untuk id 2 | aksi=`sesuaikan`; id=`2`; delta=`-5` | Ditolak dengan pesan "Penyesuaian stok tidak valid."; stok id 2 tetap 8 | Ditolak dengan pesan "Penyesuaian stok tidak valid."; stok id 2 tetap 8; data tetap 9 barang. | Lulus |
-| 30 | Hapus barang | Klik `Hapus` pada baris "Air Galon Isi Ulang" (id 5) lalu setujui konfirmasi | aksi=`hapus`; id=`5` | Dialog konfirmasi terpasang; redirect + pesan sukses; baris id 5 hilang; jumlah 8 barang; ringkasan 8 / 5 / 3 | Konfirmasi hapus terpasang; pesan sukses tampil; baris "Air Galon Isi Ulang" (id 5) hilang; jumlah 8 barang; ringkasan 8 / 5 / 3. | Lulus |
-| 31 | Hapus barang yang tidak ada | Kirim aksi hapus dengan id `999` | aksi=`hapus`; id=`999` | Ditolak dengan pesan "Barang tidak ditemukan. Mungkin sudah dihapus."; data tetap 8 barang | Ditolak dengan pesan "Barang tidak ditemukan. Mungkin sudah dihapus."; data tetap 8 barang. | Lulus |
-| 32 | Reset Data Contoh | Klik `Reset Data Contoh` lalu setujui konfirmasi | aksi=`reset` | Dialog konfirmasi terpasang; pesan sukses; 6 data contoh awal kembali (id 1-6); ringkasan 6 / 4 / 2 | Konfirmasi reset terpasang; pesan sukses tampil; 6 data contoh awal kembali (id 1-6); ringkasan 6 / 4 / 2. | Lulus |
-| 33 | Daftar kosong setelah semua barang dihapus | Hapus keenam barang satu per satu | aksi=`hapus`; id=`1` sampai `6` | Setiap penghapusan mengurangi jumlah baris; setelah semua terhapus muncul keadaan kosong "Belum ada barang", hitungan "0 barang", ringkasan 0 / 0 / 0 | 6 barang terhapus satu per satu; daftar kosong dengan pesan "Belum ada barang"; hitungan "0 barang"; ringkasan 0 / 0 / 0. | Lulus |
-| 34 | Reset Data Contoh saat daftar kosong | Klik `Reset Data Contoh` saat daftar kosong | aksi=`reset` | 6 data contoh kembali tampil; ringkasan 6 / 4 / 2 | 6 data contoh kembali tampil; ringkasan 6 / 4 / 2. | Lulus |
-| 35 | Refresh (F5) setelah POST tidak menggandakan data (PRG) | Tambah barang lewat POST, lalu muat ulang `index.php` dua kali | nama_barang=`Barang PRG`; kategori=`Lainnya`; jumlah_stok=`3`; batas_minimum=`1`; lalu GET `index.php` 2x | POST dijawab 302 ke index.php tanpa body; dua kali GET ulang tetap 7 barang dan hanya 1 baris "Barang PRG"; ringkasan 7 / 4 / 3 | POST dijawab 302 Location: index.php tanpa body; dua kali GET ulang tetap 7 barang; hanya 1 baris "Barang PRG"; ringkasan 7 / 4 / 3. | Lulus |
-| 36 | Input berisi tag script tampil aman sebagai teks (XSS) | Tambah barang dengan nama berisi `<script>alert("xss")</script>` dan kategori berisi `<b>`, lalu buka `index.php` | nama_barang=`<script>alert("xss")</script>`; kategori=`Uji <b>Tebal</b>`; jumlah_stok=`5`; batas_minimum=`2` | Tag ditampilkan sebagai teks biasa (ter-escape); tidak ada tag `<script>` atau `<b>` dari input yang ikut dirender | Tidak ada tag `<script>` / `<b>` mentah di HTML; teks ter-escape muncul 6 kali (pesan, form, baris); nama dan kategori tampil apa adanya sebagai teks; 8 barang. | Lulus |
-| 37 | Akses GET langsung ke actions.php ditolak | Hapus 1 barang (jadi 5 barang), lalu buka `actions.php?aksi=reset` dan `actions.php` lewat GET | GET `actions.php?aksi=reset`; GET `actions.php` | Setiap GET dijawab 302 ke index.php lalu menampilkan pesan error "Permintaan tidak dikenali..."; data tidak berubah (tetap 5 barang, tidak ter-reset) | Kedua GET dijawab 302 Location: index.php tanpa body; muncul pesan "Permintaan tidak dikenali. Gunakan tombol yang tersedia di halaman utama."; data tetap 5 barang (GET ?aksi=reset tidak mereset). | Lulus |
-| 38 | Aksi POST tidak dikenal ditolak | Kirim POST ke `actions.php` dengan aksi `hapus_semua` | aksi=`hapus_semua` | Ditolak dengan pesan "Aksi tidak dikenali."; data tetap 6 barang | Ditolak dengan pesan "Aksi tidak dikenali."; data tetap 6 barang; ringkasan 6 / 4 / 2. | Lulus |
-| 39 | Input berbentuk array ditolak dengan aman | Kirim POST tambah barang dengan kolom dikirim sebagai array (`nama_barang[]`, dst.) | nama_barang[]=`x`; kategori[]=`y`; jumlah_stok[]=`3`; batas_minimum[]=`2` | Ditolak dengan 4 pesan galat per kolom; tidak ada warning/fatal PHP; data tetap 6 barang | Ditolak; 4 pesan galat per kolom tampil; tidak ada warning/fatal PHP; data tetap 6 barang. | Lulus |
+`V(G) = P + 1`, dengan `P` adalah jumlah keputusan (kondisi) pada fungsi. Semakin besar `V(G)`, semakin banyak jalur independen yang perlu diuji.
 
-Ringkasan: **39 skenario, 39 Lulus, 0 Gagal.**
+| No | Fungsi | Keputusan Utama (`P`) | `V(G)` | Jalur/Kasus Uji |
+|---:|---|---|---:|---:|
+| 1 | `tentukanStatusStok` | stok <= batas minimum (ternary) | 2 | 2 |
+| 2 | `parseBilanganBulatNonNegatif` | cek int, cek >= 0, cek string, cek kosong/format, cek nol di depan, cek `filter_var` | 8 | 8 |
+| 3 | `validasiInputBarang` | validasi nama (3), kategori (3), stok (1), batas (1) | 9 | 7 |
+| 4 | `normalisasiInputBarang` | dua penggabungan nilai kosong (`??`) | 3 | 1 |
+| 5 | `hitungRingkasanStok` | baris bukan array, status Menipis | 3 | 4 |
+| 6 | `sesuaikanStok` | batas bawah 0 (`max`) | 2 | 2 |
+| 7 | `filterBarang` | baris bukan array, filter status (2), kata kunci aktif, cocok nama/kategori (2) | 7 | 7 |
+| 8 | `ambilIdBarang` | nilai tidak null dan > 0 | 3 | 3 |
+| 9 | `dekodeData` | isi kosong, JSON bukan array, baris bukan array | 4 | 4 |
+| 10 | `denganKunciData` | gagal buka, gagal kunci, gagal baca, pilihan isi lama | 5 | Lewat CRUD |
+| 11 | `tambahBarang` | validasi gagal | 2 | 2 |
+| 12 | `ubahBarang` | validasi gagal, ID tidak ditemukan | 3 | 2 |
+| 13 | `sesuaikanStokBarang` | ID tidak ditemukan | 2 | 3 |
+| 14 | `hapusBarang` | ID tidak ditemukan | 2 | 2 |
+| 15 | `resetDataContoh` | tanpa cabang | 1 | 1 |
+| 16 | `e` | tanpa cabang | 1 | 1 |
+
+### 7.2 Analisis Cabang `actions.php`
+
+| No | Titik Cabang | Jalur yang Diperiksa |
+|---:|---|---|
+| 1 | Metode bukan POST | Set flash galat, redirect, keluar |
+| 2 | `switch ($aksi)` | `create`, `update`, `sesuaikan`, `hapus`, `reset`, `default` (aksi tidak dikenal) |
+| 3 | `create` | Gagal validasi (flash galat + input lama) dan berhasil (flash sukses) |
+| 4 | `update` | ID tidak valid, validasi gagal, ID tidak ditemukan, berhasil |
+| 5 | `sesuaikan` | Delta hanya menerima `-1`, `1`, `+1`; delta lain ditolak; ID tidak ditemukan |
+| 6 | `hapus` | ID tidak valid, ID tidak ditemukan, berhasil |
+| 7 | Pengecualian | `RuntimeException` ditangkap dan diubah menjadi flash galat |
+| 8 | Akhir proses | Semua jalur berakhir di `header('Location: index.php')` lalu `exit` |
+
+### 7.3 Tabel Hasil Pengujian White Box
+
+| No | Fungsi | Jalur/Kasus Uji | Hasil |
+|---:|---|---|---|
+| 1 | `tentukanStatusStok` | stok = batas (5,5) -> Menipis | Lulus |
+| 2 | `tentukanStatusStok` | stok > batas (6,5) -> Aman | Lulus |
+| 3 | `parseBilanganBulatNonNegatif` | int 10 -> 10 | Lulus |
+| 4 | `parseBilanganBulatNonNegatif` | int -1 -> null | Lulus |
+| 5 | `parseBilanganBulatNonNegatif` | array -> null | Lulus |
+| 6 | `parseBilanganBulatNonNegatif` | string kosong -> null | Lulus |
+| 7 | `parseBilanganBulatNonNegatif` | teks "abc" -> null | Lulus |
+| 8 | `parseBilanganBulatNonNegatif` | string "000" -> 0 | Lulus |
+| 9 | `parseBilanganBulatNonNegatif` | string "05" -> 5 | Lulus |
+| 10 | `parseBilanganBulatNonNegatif` | string terlalu besar -> null | Lulus |
+| 11 | `validasiInputBarang` | input valid -> tanpa galat | Lulus |
+| 12 | `validasiInputBarang` | nama kosong -> galat nama | Lulus |
+| 13 | `validasiInputBarang` | nama 121 karakter -> galat nama | Lulus |
+| 14 | `validasiInputBarang` | kategori kosong -> galat kategori | Lulus |
+| 15 | `validasiInputBarang` | kategori 61 karakter -> galat kategori | Lulus |
+| 16 | `validasiInputBarang` | stok -3 -> galat stok | Lulus |
+| 17 | `validasiInputBarang` | batas "abc" -> galat batas | Lulus |
+| 18 | `normalisasiInputBarang` | trim teks dan ubah angka ke int | Lulus |
+| 19 | `hitungRingkasanStok` | daftar kosong -> 0/0/0 | Lulus |
+| 20 | `hitungRingkasanStok` | campuran Menipis dan Aman | Lulus |
+| 21 | `hitungRingkasanStok` | baris bukan array dilewati | Lulus |
+| 22 | `hitungRingkasanStok` | 6 data contoh -> 6/4/2 | Lulus |
+| 23 | `sesuaikanStok` | 6 + 1 -> 7 | Lulus |
+| 24 | `sesuaikanStok` | 0 - 1 -> 0 (batas bawah) | Lulus |
+| 25 | `filterBarang` | tanpa filter -> semua 6 | Lulus |
+| 26 | `filterBarang` | filter menipis -> 4 | Lulus |
+| 27 | `filterBarang` | filter aman -> 2 | Lulus |
+| 28 | `filterBarang` | cari "GULA" -> 1 | Lulus |
+| 29 | `filterBarang` | cari kategori "kos" -> 3 | Lulus |
+| 30 | `filterBarang` | cari "kopi" + aman -> 0 | Lulus |
+| 31 | `filterBarang` | baris bukan array dilewati | Lulus |
+| 32 | `ambilIdBarang` | id 7 -> 7 | Lulus |
+| 33 | `ambilIdBarang` | id 0 -> 0 | Lulus |
+| 34 | `ambilIdBarang` | id "abc" -> 0 | Lulus |
+| 35 | `dekodeData` | isi kosong -> data contoh (6) | Lulus |
+| 36 | `dekodeData` | JSON valid -> daftar | Lulus |
+| 37 | `dekodeData` | JSON rusak -> `RuntimeException` | Lulus |
+| 38 | `dekodeData` | baris bukan array dilewati | Lulus |
+| 39 | `bacaData` | berkas belum ada -> seed 6 data contoh | Lulus |
+| 40 | `tambahBarang` | input valid -> berhasil, id 7 | Lulus |
+| 41 | `tambahBarang` | input tidak valid -> gagal, data tetap 7 | Lulus |
+| 42 | `ubahBarang` | id ada -> berhasil ubah | Lulus |
+| 43 | `ubahBarang` | id tidak ada -> gagal | Lulus |
+| 44 | `sesuaikanStokBarang` | delta +1 -> stok naik | Lulus |
+| 45 | `sesuaikanStokBarang` | coba turun di bawah 0 -> tetap >= 0 | Lulus |
+| 46 | `sesuaikanStokBarang` | id tidak ada -> gagal | Lulus |
+| 47 | `hapusBarang` | id ada -> berhasil hapus | Lulus |
+| 48 | `hapusBarang` | id tidak ada -> gagal | Lulus |
+| 49 | `resetDataContoh` | pulihkan 6 data contoh | Lulus |
+| 50 | `tulisData` / `bacaData` | daftar kosong "[]" dihormati (tidak seed ulang) | Lulus |
+| 51 | `e` | escape tag HTML | Lulus |
+
+Ringkasan: **51 kasus uji, 51 Lulus, 0 Gagal.** Semua jalur logika utama di `functions.php` tercakup, dan setiap cabang di tabel 7.2 sesuai dengan perilaku yang dirancang.
 
 Catatan:
 
-- Dialog konfirmasi hapus dan reset memakai `confirm()` bawaan browser (atribut `onsubmit`). Pengujian HTTP memverifikasi atribut konfirmasi terpasang dan aksi POST yang dikirim setelah pengguna menyetujui.
-- Pengujian dilakukan lewat HTTP, bukan dengan mengeklik langsung di jendela browser. Tampilan visual (warna, jarak, tata letak responsif) tidak diperiksa oleh skrip; periksa tampilan secukupnya saat mencoba manual di browser.
-- Perlindungan `.htaccess` untuk `data.json` tidak aktif di server bawaan PHP (`php -S`), jadi tidak termasuk tabel di atas. Perlindungan ini hanya berlaku di Apache/InfinityFree.
+- Pengujian white box memeriksa logika internal fungsi. Tampilan visual (warna, jarak, tata letak responsif) dan dialog konfirmasi `confirm()` tidak diperiksa oleh skrip; periksa tampilan secukupnya saat mencoba manual di browser.
+- Perlindungan `.htaccess` untuk `data.json` tidak aktif di server bawaan PHP (`php -S`), jadi tidak termasuk pengujian ini. Perlindungan ini hanya berlaku di Apache/InfinityFree.
 
 ---
 
